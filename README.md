@@ -40,7 +40,7 @@ hospital_jobs.db（SQLite，crawler.py 排程寫入）
 ## 2. 資料夾結構
 
 ```
-linebot/                          ← 專案根目錄，app.py 在這裡執行
+linebot_20260827/                          ← 專案根目錄，app.py 在這裡執行
 ├── README.md                     本文件
 ├── requirements.txt              Python 套件清單
 ├── package_for_handoff.py        打包交接用 zip 的腳本
