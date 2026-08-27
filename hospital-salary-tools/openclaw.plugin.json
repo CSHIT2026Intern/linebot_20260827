@@ -1,0 +1,21 @@
+{
+  "id": "hospital-salary-tools",
+  "name": "Hospital Salary Tools",
+  "description": "查詢醫院職缺薪資統計的固定、經過測試的工具，取代 agent 自己臨場對資料庫寫查詢。",
+  "version": "0.1.0",
+  "configSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "contracts": {
+    "tools": [
+      "hospital_salary_stats",
+      "hospital_salary_by_region",
+      "hospital_salary_pdf_report"
+    ]
+  }
+}

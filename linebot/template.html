@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<style>
+  /* 頁碼在 generate_pdf.py 裡用 Playwright 的 footer_template 實現，
+     不是這裡的 CSS —— Chromium 的列印引擎不支援 @page 邊界框（margin box），
+     這是從 weasyprint 換成 Playwright/Chromium 後的差異，不要加回 @bottom-center。
+     同理，Chromium 也不支援具名分頁（@page cover），所以封面滿版是用
+     負 margin 把 @page 的邊界「借」出來蓋滿整頁，而不是切一個獨立的具名頁。 */
+
+  * { box-sizing: border-box; }
+  body {
+    font-family: "WenQuanYi Zen Hei", sans-serif;
+    color: #22292F;
+    font-size: 10pt;
+    line-height: 1.55;
+  }
+  h1, h2, h3 {
+    font-family: "WenQuanYi Zen Hei", serif;
+    color: #163A4D;
+    margin: 0;
+  }
+
+  /* ---------- 封面 ---------- */
+  .cover {
+    margin: -20mm -16mm -18mm -16mm;
+    height: 297mm;
+    width: 210mm;
+    page-break-after: always;
+    break-after: page;
+    background: linear-gradient(155deg, #163A4D 0%, #1F5C6B 62%, #2E8073 100%);
+    color: #F4F6F5;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 26mm 20mm;
+  }
+  .cover .eyebrow {
+    font-size: 10pt;
+    letter-spacing: 3px;
+    color: #B9D8CE;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .cover h1 {
+    color: #FFFFFF;
+    font-size: 30pt;
+    line-height: 1.35;
+    margin-top: 8mm;
+  }
+  .cover .sub {
+    color: #D6E7E2;
+    font-size: 11.5pt;
+    margin-top: 6mm;
+    max-width: 130mm;
+  }
+  .cover .stat-row {
+    display: flex;
+    gap: 10mm;
+    margin-top: 14mm;
+  }
+  .cover .stat-box {
+    border-left: 2px solid #7FBBAE;
+    padding-left: 5mm;
+  }
+  .cover .stat-box .num {
+    font-family: "WenQuanYi Zen Hei", serif;
+    font-size: 21pt;
+    color: #FFFFFF;
+    font-weight: 700;
+  }
+  .cover .stat-box .label {
+    font-size: 8.5pt;
+    color: #B9D8CE;
+    margin-top: 1mm;
+  }
+  .cover .footer-meta {
+    font-size: 8.5pt;
+    color: #9FC3BA;
+    border-top: 1px solid rgba(255,255,255,0.25);
+    padding-top: 4mm;
+  }
+
+  /* ---------- 內文 ---------- */
+  .section { margin-top: 2mm; margin-bottom: 9mm; }
+  .section-title {
+    font-size: 14pt;
+    border-bottom: 2px solid #1F5C6B;
+    padding-bottom: 2mm;
+    margin-bottom: 4mm;
+  }
+  .section-note {
+    font-size: 9pt;
+    color: #6B7280;
+    margin-bottom: 4mm;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9pt;
+  }
+  th {
+    background: #163A4D;
+    color: #FFFFFF;
+    text-align: left;
+    padding: 2.6mm 3mm;
+    font-weight: 700;
+    font-size: 8.6pt;
+  }
+  td {
+    padding: 2.3mm 3mm;
+    border-bottom: 0.4pt solid #E3E7EA;
+  }
+  tr:nth-child(even) td { background: #F4F7F6; }
+  tr { page-break-inside: avoid; break-inside: avoid; }
+  thead { display: table-header-group; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.center { text-align: center; }
+
+  .badge {
+    display: inline-block;
+    padding: 0.5mm 2.2mm;
+    border-radius: 2mm;
+    font-size: 7.6pt;
+    font-weight: 700;
+  }
+  .badge-warn { background: #FCEFD9; color: #92600B; }
+  .badge-ok { background: #DCEFE9; color: #1F5C6B; }
+  .badge-other { background: #E5E9F0; color: #3E4C6D; }
+
+  .kpi-row { display: flex; gap: 5mm; margin-bottom: 5mm; }
+  .kpi {
+    flex: 1;
+    background: #F4F7F6;
+    border-left: 3px solid #2E8073;
+    padding: 4mm 4mm;
+  }
+  .kpi .v { font-family: "WenQuanYi Zen Hei", serif; font-size: 16pt; color: #163A4D; font-weight: 700; }
+  .kpi .l { font-size: 8pt; color: #6B7280; margin-top: 1mm; }
+
+  /* ---------- 地區分布 / 職缺刊登趨勢（雙欄） ---------- */
+  .twocol { display: flex; gap: 8mm; }
+  .twocol .col { flex: 1; }
+  .rank-row {
+    display: flex;
+    align-items: center;
+    font-size: 8.8pt;
+    margin-bottom: 2mm;
+  }
+  .rank-row .r-label { width: 22mm; flex-shrink: 0; color: #22292F; }
+  .rank-row .r-track {
+    flex: 1;
+    background: #EDEFF1;
+    height: 4.6mm;
+    border-radius: 0.6mm;
+  }
+  .rank-row .r-fill {
+    background: linear-gradient(90deg, #1F5C6B, #2E8073);
+    height: 100%;
+    border-radius: 0.6mm;
+  }
+  .rank-row .r-value {
+    width: 16mm;
+    flex-shrink: 0;
+    text-align: right;
+    padding-left: 2mm;
+    font-weight: 700;
+    color: #163A4D;
+    font-variant-numeric: tabular-nums;
+  }
+  .col-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 3mm;
+    height: 42mm;
+    padding-top: 4mm;
+  }
+  .col-chart .bar-col { flex: 1; text-align: center; }
+  .col-chart .bar-col .bar {
+    background: linear-gradient(180deg, #2E8073, #1F5C6B);
+    border-radius: 0.6mm 0.6mm 0 0;
+    margin: 0 auto;
+    width: 60%;
+  }
+  .col-chart .bar-col .bar-num { font-size: 8pt; color: #163A4D; font-weight: 700; margin-bottom: 1mm; }
+  .col-chart .bar-col .bar-label { font-size: 7.4pt; color: #6B7280; margin-top: 1.5mm; }
+
+  /* ---------- 依科別/職業 統計橫向長條圖 ---------- */
+  .cat-chart-row {
+    display: flex;
+    align-items: center;
+    font-size: 8.6pt;
+    margin-bottom: 2mm;
+  }
+  .cat-chart-row .c-label { width: 44mm; flex-shrink: 0; color: #22292F; padding-right: 2mm; }
+  .cat-chart-row .c-track { flex: 1; background: #EDEFF1; height: 4.2mm; border-radius: 0.6mm; }
+  .cat-chart-row .c-fill { background: linear-gradient(90deg, #1F5C6B, #2E8073); height: 100%; border-radius: 0.6mm; }
+  .cat-chart-row .c-value {
+    width: 34mm; flex-shrink: 0; padding-left: 2mm;
+    font-variant-numeric: tabular-nums; color: #163A4D; font-weight: 700;
+  }
+  .cat-chart-row .c-count { color: #6B7280; font-weight: 400; font-size: 7.8pt; }
+
+  .notice-box {
+    background: #FCEFD9;
+    border-left: 3px solid #C08A1E;
+    color: #6B4E0B;
+    padding: 3mm 4mm;
+    font-size: 9pt;
+    margin-bottom: 4mm;
+  }
+
+  .footnote { font-size: 8pt; color: #8a8f98; margin-top: 3mm; }
+  .appendix-title { font-size: 12pt; }
+
+  /* ---------- 長條圖（依醫院） ---------- */
+  .hospital-chart-block {
+    margin-bottom: 8mm;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .hospital-chart-title {
+    font-size: 11.5pt;
+    font-weight: 700;
+    color: #163A4D;
+    background: #F4F7F6;
+    padding: 2mm 3mm;
+    border-left: 3px solid #2E8073;
+    margin-bottom: 2.5mm;
+  }
+  .chart-row {
+    display: flex;
+    align-items: center;
+    font-size: 8.6pt;
+    margin-bottom: 1.6mm;
+  }
+  .chart-row .cat-label {
+    width: 30mm;
+    flex-shrink: 0;
+    color: #22292F;
+    padding-right: 2mm;
+    text-align: right;
+  }
+  .chart-row .bar-track {
+    flex: 1;
+    background: #EDEFF1;
+    height: 4.2mm;
+    position: relative;
+    border-radius: 0.6mm;
+  }
+  .chart-row .bar-fill {
+    background: linear-gradient(90deg, #1F5C6B, #2E8073);
+    height: 100%;
+    border-radius: 0.6mm;
+  }
+  .chart-row .bar-value {
+    width: 26mm;
+    flex-shrink: 0;
+    padding-left: 2mm;
+    font-variant-numeric: tabular-nums;
+    color: #163A4D;
+    font-weight: 700;
+  }
+  .chart-row .bar-count {
+    color: #6B7280;
+    font-weight: 400;
+    font-size: 7.8pt;
+  }
+
+  table.appendix { table-layout: fixed; font-size: 8.2pt; }
+  table.appendix thead { display: table-header-group; }
+  table.appendix tr { page-break-inside: avoid; break-inside: avoid; }
+  table.appendix th, table.appendix td { padding: 2mm 2.2mm; word-break: break-word; }
+  table.appendix .col-hospital { width: 16%; }
+  table.appendix .col-title { width: 30%; }
+  table.appendix .col-category { width: 12%; }
+  table.appendix .col-type { width: 7%; }
+  table.appendix .col-salary { width: 9%; }
+  table.appendix .col-status { width: 8%; }
+  table.appendix .col-location { width: 11%; }
+  table.appendix .col-date { width: 9%; white-space: nowrap; }
+  table.appendix .badge { white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div>
+    <div class="eyebrow">104 龍蝦小助手 · 薪資落點分析</div>
+    <h1>
+      {% if region and region != '全區域' %}{{ region }}{% else %}全區域{% endif %}
+      {% if hospital_level and hospital_level != '全部等級' %}<br>{{ hospital_level }}{% endif %}
+      {% if occupation and occupation != '全職業' %}<br>{{ occupation }}薪資落點報告{% else %}<br>薪資落點報告{% endif %}
+    </h1>
+    <div class="sub">
+      彙整{% if region and region != '全區域' %}{{ region }}{% else %}各地{% endif %}
+      {% if hospital_level and hospital_level != '全部等級' %}{{ hospital_level }}層級{% else %}各層級醫療院所{% endif %}
+      104 人力銀行公開職缺，依院所與科別拆解{% if occupation and occupation != '全職業' %}{{ occupation }}{% else %}各職業{% endif %}起薪區間，供內部薪資策略與招募定價參考。
+    </div>
+  </div>
+  <div>
+    <div class="stat-row">
+      <div class="stat-box">
+        <div class="num">{{ hospital_count }}</div>
+        <div class="label">涵蓋醫院數</div>
+      </div>
+      <div class="stat-box">
+        <div class="num">{{ total_jobs }}</div>
+        <div class="label">爬取職缺總數</div>
+      </div>
+      <div class="stat-box">
+        <div class="num">{{ overall.median | number }}</div>
+        <div class="label">整體月薪中位數（元）</div>
+      </div>
+    </div>
+    <div class="footer-meta">資料來源：104 人力銀行公開職缺頁面（自動爬取）　｜　報表產出日期：{{ generated_at }}</div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-title">摘要總覽</div>
+  <div class="kpi-row">
+    <div class="kpi"><div class="v">{{ included_count }} 筆</div><div class="l">納入統計職缺（排除面議/論件計酬等 {{ excluded_count }} 筆）</div></div>
+    <div class="kpi"><div class="v">{{ overall.avg | number }} 元</div><div class="l">月薪平均</div></div>
+    <div class="kpi"><div class="v">{{ overall.min | number }} - {{ overall.max | number }}</div><div class="l">月薪區間（元）</div></div>
+    <div class="kpi"><div class="v">{{ (by_category if category_useful else by_occupation) | length }} 類</div><div class="l">{% if category_useful %}辨識出的科別數{% else %}辨識出的職業數{% endif %}</div></div>
+  </div>
+  <div class="section-note">
+    以上統計僅計入「月薪」型別職缺；「面議」與「論件計酬」職缺無法量化，列入原始清單但不計入任何統計。
+    時薪/日薪/年薪職缺<strong>不換算成月薪</strong>，改以各自原始單位（元/小時、元/天、元/年）另外統計，
+    見下方「其他薪資型態統計」。分類由職稱關鍵字規則自動判斷，每筆職缺一律給出明確分類，不設「待覆核」狀態。
+  </div>
+  {% if not category_useful %}
+  <div class="notice-box">
+    ⓘ 本次篩選範圍內，依科別拆解沒有足夠的區分度（科別種類太少，或多數職缺未標明科別），
+    以下報表自動改以「依職業」拆解為主，科別層級的統計仍保留在附錄供參考。
+  </div>
+  {% endif %}
+  {% if hospital_level and hospital_level != '全部等級' and hospital_level_unmatched_count %}
+  <div class="notice-box">
+    ⓘ 本報告已篩選為「{{ hospital_level }}」層級醫院。醫院評鑑等級資料來自衛福部公開名單，
+    與 104 職缺資料的醫院名稱比對為「盡力而為」，資料庫中另有 {{ hospital_level_unmatched_count }}
+    家醫院無法比對到評鑑等級（通常是未參與評鑑的中小型醫院或專科診所），
+    這些醫院的職缺<strong>不在</strong>本報告統計範圍內，本報告數字僅反映能成功比對到等級的醫院。
+  </div>
+  {% endif %}
+</div>
+
+{% if other_salary_stats %}
+<div class="section">
+  <div class="section-title">其他薪資型態統計</div>
+  <div class="section-note">
+    以下時薪/日薪/年薪職缺（共 {{ other_salary_type_count }} 筆）<strong>不換算成月薪</strong>，
+    各自用原始單位獨立統計，不計入上方月薪相關的所有統計（摘要、地區分布、依科別、各醫院比較）。
+  </div>
+  {% for s in other_salary_stats %}
+  <div class="cat-chart-row">
+    <div class="c-label">{{ s.salary_type }}（{{ s.unit }}）</div>
+    <div class="c-track"><div class="c-fill" style="width: {{ s.bar_pct }}%;"></div></div>
+    <div class="c-value">平均 {{ s.avg | number }} <span class="c-count">（{{ s.count }}筆）</span></div>
+  </div>
+  {% endfor %}
+  <table style="margin-top: 5mm;">
+    <thead>
+      <tr>
+        <th>薪資型態</th>
+        <th class="num">筆數</th>
+        <th class="num">平均</th>
+        <th class="num">中位數</th>
+        <th class="num">最低</th>
+        <th class="num">最高</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in other_salary_stats %}
+      <tr>
+        <td>{{ s.salary_type }}（{{ s.unit }}）</td>
+        <td class="num">{{ s.count }}</td>
+        <td class="num">{{ s.avg | number }}</td>
+        <td class="num">{{ s.median | number }}</td>
+        <td class="num">{{ s.min | number }}</td>
+        <td class="num">{{ s.max | number }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div class="section">
+  <div class="section-title">地區分布（縣市）</div>
+  <div class="twocol">
+    <div class="col">
+      {% for r in by_region %}
+      <div class="rank-row">
+        <div class="r-label">{{ r.name }}</div>
+        <div class="r-track"><div class="r-fill" style="width: {{ r.bar_pct }}%;"></div></div>
+        <div class="r-value">{{ r.count }} 筆</div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="col">
+      <div class="section-title" style="font-size: 12pt; border-bottom: none; margin-bottom: 2mm;">職缺刊登趨勢（依月）</div>
+      <div class="col-chart">
+        {% set max_month_count = (by_month | map(attribute='count') | max) if by_month else 1 %}
+        {% for m in by_month %}
+        <div class="bar-col">
+          <div class="bar-num">{{ m.count }}</div>
+          <div class="bar" style="height: {{ (m.count / max_month_count * 34) | round(1) }}mm;"></div>
+          <div class="bar-label">{{ m.name }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="section-note">地區依縣市計算，僅計入納入統計的職缺；刊登趨勢依全部職缺（含面議/論件計酬）統計，依刊登日期歸月份。</div>
+</div>
+
+<div class="section" style="page-break-before: always;">
+  <div class="section-title">{% if category_useful %}依科別統計{% else %}依職業統計{% endif %}</div>
+  <div class="section-note">依職缺數排序；筆數僅 1-2 筆者，統計數字僅供參考，不代表市場行情。僅顯示筆數前 15 大{% if category_useful %}科別{% else %}職業{% endif %}，完整清單見下方表格。</div>
+  {% for c in category_chart_top15 %}
+  <div class="cat-chart-row">
+    <div class="c-label">{{ c.name }}</div>
+    <div class="c-track"><div class="c-fill" style="width: {{ c.bar_pct }}%;"></div></div>
+    <div class="c-value">{{ c.avg | number }} 元 <span class="c-count">（{{ c.count }}筆）</span></div>
+  </div>
+  {% endfor %}
+  <table style="margin-top: 5mm;">
+    <thead>
+      <tr>
+        <th>{% if category_useful %}科別{% else %}職業{% endif %}</th>
+        <th class="num">納入統計筆數</th>
+        <th class="num">平均月薪</th>
+        <th class="num">中位數</th>
+        <th class="num">最低</th>
+        <th class="num">最高</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in (by_category if category_useful else by_occupation) %}
+      <tr>
+        <td>{{ c.name }}</td>
+        <td class="num">{{ c.count }}</td>
+        <td class="num">{{ c.avg | number }}</td>
+        <td class="num">{{ c.median | number }}</td>
+        <td class="num">{{ c.min | number }}</td>
+        <td class="num">{{ c.max | number }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="section" style="page-break-before: always;">
+  <div class="section-title">各醫院 × {% if category_useful %}科別{% else %}職業{% endif %} 薪資分布</div>
+  <div class="section-note">
+    每間醫院各自列出旗下有職缺的{% if category_useful %}科別{% else %}職業{% endif %}，依平均月薪由高到低排序；長條長度以全部醫院中最高的平均薪資為基準，
+    可跨醫院比較長條長短。只列出該醫院實際有納入統計職缺的項目。
+  </div>
+  {% for hc in by_hospital_category %}
+  <div class="hospital-chart-block">
+    <div class="hospital-chart-title">{{ hc.hospital }}</div>
+    {% for c in hc.categories %}
+    <div class="chart-row">
+      <div class="cat-label">{{ c.name }}</div>
+      <div class="bar-track"><div class="bar-fill" style="width: {{ c.bar_pct }}%;"></div></div>
+      <div class="bar-value">{{ c.avg | number }} 元 <span class="bar-count">({{ c.count }}筆)</span></div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+
+<div class="section" style="page-break-before: always;">
+  <div class="section-title appendix-title">附錄：依醫院統計</div>
+  <table>
+    <thead>
+      <tr>
+        <th>醫院</th>
+        <th class="num">納入統計筆數</th>
+        <th class="num">排除筆數</th>
+        <th class="num">平均月薪</th>
+        <th class="num">中位數</th>
+        <th class="num">最低</th>
+        <th class="num">最高</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for h in by_hospital %}
+      <tr>
+        <td>{{ h.name }}</td>
+        <td class="num">{{ h.count }}</td>
+        <td class="num">{{ h.excluded_count }}</td>
+        <td class="num">{{ h.avg | number }}</td>
+        <td class="num">{{ h.median | number }}</td>
+        <td class="num">{{ h.min | number }}</td>
+        <td class="num">{{ h.max | number }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="section" style="page-break-before: always;">
+  <div class="section-title appendix-title">附錄：完整職缺清單</div>
+  <table class="appendix">
+    <colgroup>
+      <col class="col-hospital"><col class="col-title"><col class="col-category">
+      <col class="col-type"><col class="col-salary"><col class="col-status">
+      <col class="col-location"><col class="col-date">
+    </colgroup>
+    <thead>
+      <tr>
+        <th class="col-hospital">醫院</th>
+        <th class="col-title">職稱</th>
+        <th class="col-category">分類</th>
+        <th class="col-type center">薪資型態</th>
+        <th class="col-salary num">薪資數字</th>
+        <th class="col-status center">統計狀態</th>
+        <th class="col-location">地點</th>
+        <th class="col-date center">刊登日期</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in records %}
+      <tr>
+        <td class="col-hospital">{{ r.hospital }}</td>
+        <td class="col-title">{{ r.title }}</td>
+        <td class="col-category">{{ r.category }}</td>
+        <td class="col-type center">{{ r.salary_type }}</td>
+        <td class="col-salary num">{{ r.raw_value | number }}</td>
+        <td class="col-status center">
+          {% if r.included %}<span class="badge badge-ok">納入</span>{% elif r.salary_type in ('時薪', '日薪', '年薪') and r.raw_value %}<span class="badge badge-other">另計</span>{% else %}<span class="badge badge-warn">排除</span>{% endif %}
+        </td>
+        <td class="col-location">{{ r.location }}</td>
+        <td class="col-date center">{{ r.appear_date[:4] }}/{{ r.appear_date[4:6] }}/{{ r.appear_date[6:] }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="footnote">
+    本報告由 104 龍蝦小助手自動產出，資料為 104 人力銀行公開刊登職缺快照，
+    僅反映刊登當下之開價，非實際到職薪資，亦不含獎金、津貼與福利估算，僅供內部薪資參考用途。
+  </div>
+</div>
+
+
+</body>
+</html>

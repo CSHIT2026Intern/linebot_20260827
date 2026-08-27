@@ -1,0 +1,21 @@
+# 104 龍蝦小助手 — Python 相依套件
+# 安裝：pip install -r requirements.txt
+# 裝完 playwright 之後，記得再跑一次：python -m playwright install chromium
+
+# --- LINE Bot / Web 服務 ---
+flask==3.*
+line-bot-sdk==3.*
+
+# --- AI / LLM ---
+openai==1.*                # dept_llm_fallback.py 用來呼叫 Azure OpenAI
+
+# --- 報表產生 ---
+jinja2==3.*                 # template.html 的樣板引擎
+playwright==1.*             # 把 HTML 轉成 PDF；裝完要另外跑 `playwright install chromium`
+
+# --- 資料處理 ---
+requests==2.*                # 一般 HTTP 請求（呼叫 Gateway、104 API 等）
+python-dotenv==1.*           # 讀取 .env 檔案
+
+# --- 匯出（舊功能，export_salary_report.py 用到，PDF 報表已不需要） ---
+openpyxl==3.*

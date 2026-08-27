@@ -1,0 +1,17 @@
+.env
+*.bak
+*.bak_*
+*.pdf
+hospital_jobs.db
+hospital_jobs.db.bak*
+__pycache__/
+*.log
+logs/
+ai_dept_cache.json
+body.json
+azure_llm_full_response_repr.txt
+*_output.txt
+tests_three_results.json
+webhook_raw.log
+*_log.txt
+public/exports/
