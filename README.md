@@ -130,13 +130,13 @@ hospital-salary-tools/            ← 獨立的 Node.js/TypeScript 專案
 ### 3.1 `.env`（放在 `linebot/` 資料夾根目錄）
 
 ```env
-LINE_CHANNEL_SECRET=
-LINE_CHANNEL_ACCESS_TOKEN=
-AZURE_OPENAI_ENDPOINT=
-AZURE_OPENAI_API_KEY=
+LINE_CHANNEL_SECRET=c9acc22f14e6a628659f9d431afc1e03
+LINE_CHANNEL_ACCESS_TOKEN=X2q+OGrTikbwldXK+/isBtDtwpdxfmhKKF4F+mTRxdIFSTpTHNv2VsEeuljOs0Ae6h96T4udHPiy9O1kAQ4RWOd/TzELHvp2rnBvCboZePnmVlTCIx2Xi677rLVrWBVcmkivzV+LebX/DKXISrFN4AdB04t89/1O/w1cDnyilFU=
+AZURE_OPENAI_ENDPOINT=https://cshitinterngpt5.openai.azure.com/
+AZURE_OPENAI_API_KEY=AziRKcd5lgIz4EdHQ3J9MBqvf9Wlj92ngNkLR5u4XRmHr4l6jnE4JQQJ99BHACHYHv6XJ3w3AAABACOGe05W
 OPENCLAW_GATEWAY_URL=http://127.0.0.1:18789/v1/chat/completions
-OPENCLAW_GATEWAY_TOKEN=
-PUBLIC_BASE_URL=
+OPENCLAW_GATEWAY_TOKEN=1bf5f268d42ab22171c19dd464245f56481d390460281588
+PUBLIC_BASE_URL=https://citadel-neurosis-hatless.ngrok-free.dev
 ```
 
 - `PUBLIC_BASE_URL`：對外可以連到 `app.py` 的網址（開發環境用 ngrok，正式環境要換成固定網域，因為 ngrok 免費版每次重開網址會變）。這個變數 Python（`app.py`）跟 Node（`hospital-salary-tools`）兩邊都會讀，**只用維護這一份**。
