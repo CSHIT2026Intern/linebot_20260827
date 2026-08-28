@@ -147,11 +147,11 @@ PUBLIC_BASE_URL=
 需要的關鍵設定：
 
 ```json5
-{
-  "tools": {
-    "profile": "minimal",
-    "alsoAllow": ["group:plugins"],
-    "deny": ["group:runtime", "group:fs", "group:web", "group:ui", "group:nodes", "group:automation"]
+"tools": {
+    "profile": "coding",
+    "alsoAllow": [
+      "group:plugins"
+    ]
   },
   "agents": {
     "defaults": {
